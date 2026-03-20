@@ -10,13 +10,6 @@ terraform {
 }
 
 # --------------------------------------------------------------------------- #
-#  Provider – authenticates via RUNPOD_API_KEY env var or the variable
-# --------------------------------------------------------------------------- #
-provider "runpod" {
-  api_key = var.runpod_api_key
-}
-
-# --------------------------------------------------------------------------- #
 #  Persistent network volume – survives pod stop / restart / termination
 # --------------------------------------------------------------------------- #
 resource "runpod_network_volume" "data" {

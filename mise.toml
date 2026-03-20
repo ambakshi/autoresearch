@@ -1,0 +1,6 @@
+[tools]
+terraform = "latest"
+
+
+[env]
+_.file = [".env"]

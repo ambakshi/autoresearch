@@ -1,10 +1,3 @@
-variable "runpod_api_key" {
-  description = "RunPod API key. Set via RUNPOD_API_KEY env var or terraform.tfvars."
-  type        = string
-  sensitive   = true
-  default     = null
-}
-
 variable "pod_name" {
   description = "Name for the GPU pod."
   type        = string
