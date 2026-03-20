@@ -1,0 +1,19 @@
+# Terraform state and provider binaries
+.terraform/
+.terraform.lock.hcl
+
+# Variable overrides (may contain API keys)
+terraform.tfvars
+*.auto.tfvars
+
+# State files (contain sensitive resource details)
+*.tfstate
+*.tfstate.backup
+terraform.tfstate.d/
+
+# Crash logs
+crash.log
+crash.*.log
+
+# Plan output files
+*.tfplan

@@ -1,0 +1,102 @@
+#!/usr/bin/env bash
+# Autoresearch pod startup script (rendered by Terraform templatefile).
+# Runs as the container entrypoint on every pod start.
+set -euo pipefail
+
+LOG="${volume_path}/startup.log"
+exec > >(tee -a "$LOG") 2>&1
+echo "=== autoresearch startup $(date -u +%Y-%m-%dT%H:%M:%SZ) ==="
+
+# ------------------------------------------------------------------ #
+#  1. Install uv (fast Python package manager)
+# ------------------------------------------------------------------ #
+if ! command -v uv &>/dev/null; then
+  echo "[1/5] Installing uv..."
+  curl -LsSf https://astral.sh/uv/install.sh | sh
+  export PATH="$HOME/.local/bin:$PATH"
+else
+  echo "[1/5] uv already installed."
+fi
+# Ensure uv is on PATH for the rest of the script
+export PATH="$HOME/.local/bin:$PATH"
+
+# ------------------------------------------------------------------ #
+#  2. Clone or update the repository
+# ------------------------------------------------------------------ #
+REPO_DIR="${volume_path}/autoresearch"
+
+%{ if git_repo_url != "" ~}
+echo "[2/5] Setting up repository from ${git_repo_url}..."
+if [ -d "$REPO_DIR/.git" ]; then
+  cd "$REPO_DIR"
+  git fetch origin
+  git checkout ${git_branch}
+  git pull origin ${git_branch}
+else
+  git clone --branch ${git_branch} ${git_repo_url} "$REPO_DIR"
+  cd "$REPO_DIR"
+fi
+%{ else ~}
+echo "[2/5] No git_repo_url set. Expecting code at $REPO_DIR."
+echo "       Upload your code with: rsync -avz ./ <pod>:$REPO_DIR/"
+mkdir -p "$REPO_DIR"
+cd "$REPO_DIR"
+%{ endif ~}
+
+# ------------------------------------------------------------------ #
+#  3. Install Python dependencies
+# ------------------------------------------------------------------ #
+echo "[3/5] Installing Python dependencies with uv..."
+cd "$REPO_DIR"
+if [ -f "pyproject.toml" ]; then
+  uv sync --quiet
+else
+  echo "       WARNING: pyproject.toml not found. Skipping uv sync."
+fi
+
+# ------------------------------------------------------------------ #
+#  4. Prepare data (download shards + train tokenizer)
+# ------------------------------------------------------------------ #
+echo "[4/5] Preparing data (${num_data_shards} shards)..."
+if [ -f "prepare.py" ]; then
+  # Point cache to persistent volume so data survives pod restarts
+  export XDG_CACHE_HOME="${volume_path}/cache"
+  mkdir -p "$XDG_CACHE_HOME"
+  uv run prepare.py --num-shards ${num_data_shards} || {
+    echo "       WARNING: prepare.py failed. You can re-run manually."
+  }
+else
+  echo "       WARNING: prepare.py not found. Skipping data preparation."
+fi
+
+# ------------------------------------------------------------------ #
+#  5. Optional: start Jupyter Lab
+# ------------------------------------------------------------------ #
+%{ if enable_jupyter ~}
+echo "[5/5] Starting Jupyter Lab on port 8888 (token=autoresearch)..."
+nohup uv run jupyter lab \
+  --ip=0.0.0.0 \
+  --port=8888 \
+  --no-browser \
+  --allow-root \
+  --notebook-dir="$REPO_DIR" \
+  --IdentityProvider.token="autoresearch" \
+  > "${volume_path}/jupyter.log" 2>&1 &
+%{ else ~}
+echo "[5/5] Jupyter disabled."
+%{ endif ~}
+
+echo ""
+echo "============================================"
+echo "  Autoresearch pod is ready!"
+echo "  Repo:   $REPO_DIR"
+echo "  Cache:  ${volume_path}/cache"
+echo "============================================"
+echo ""
+echo "Quick start:"
+echo "  cd $REPO_DIR"
+echo "  uv run train.py          # Run a single 5-min training experiment"
+echo ""
+
+# Keep the container alive
+sleep infinity

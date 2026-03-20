@@ -1,0 +1,27 @@
+# Copy this file to terraform.tfvars and fill in your values.
+# Alternatively, export RUNPOD_API_KEY as an environment variable.
+
+# runpod_api_key = "your-runpod-api-key-here"
+
+pod_name       = "autoresearch"
+cloud_type     = "SECURE"          # SECURE required for network volumes
+data_center_id = "US-TX-3"        # Pick a DC with H100 availability
+
+# GPU selection – ordered by preference; RunPod picks the first available.
+gpu_type_ids = [
+  "NVIDIA H100 80GB HBM3",
+  "NVIDIA H100 SXM",
+  "NVIDIA A100 80GB PCIe",
+  "NVIDIA A100-SXM4-80GB",
+]
+
+gpu_count          = 1
+container_disk_gb  = 30
+volume_size_gb     = 50            # Persistent storage for data + results
+
+# Set to your repo URL so the pod auto-clones on boot.
+git_repo_url    = ""
+git_branch      = "main"
+num_data_shards = 10               # 10 shards ≈ 1.5 GB; -1 for all 6542
+
+enable_jupyter = true
